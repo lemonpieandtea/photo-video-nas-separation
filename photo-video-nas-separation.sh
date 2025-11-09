@@ -116,12 +116,28 @@ safe_move_file() {
     local file="${1}"
     local destination="${2}"
 
+    # Check if the destination file already exists
+    if [[ -f "${destination}" ]]; then
+        local original_sha=$(sha256sum "${file}" | awk '{print $1}')
+        local destination_sha=$(sha256sum "${destination}" | awk '{print $1}')
+
+        if [[ "${original_sha}" == "${destination_sha}" ]]; then
+            info "Files are identical. Skipping move: '${file}'"
+            return
+        fi
+    fi
+
     mkdir -p "$(dirname "${destination}")"
-    cp "${file}" "${destination}"
+
+    # Use rsync for robust copying
+    rsync -a --progress "${file}" "${destination}"
 
     # Verify the integrity of the copied file
     local original_sha=$(sha256sum "${file}" | awk '{print $1}')
     local copied_sha=$(sha256sum "${destination}" | awk '{print $1}')
+
+    debug "Original SHA256: ${original_sha}"
+    debug "Copied SHA256: ${copied_sha}"
 
     if [[ "${original_sha}" == "${copied_sha}" ]]; then
         rm "${file}"
